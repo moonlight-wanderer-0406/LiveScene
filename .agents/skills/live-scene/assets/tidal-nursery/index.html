@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ae8590">
+  <meta name="description" content="环绕一座漂在海上的木屋，探访屋顶花园和水边甲板。">
+  <link rel="icon" href="data:,">
+  <title>潮间花屋</title>
+  <!-- STYLE -->
+</head>
+<body>
+  <main class="scene">
+    <canvas id="sea" tabindex="0" aria-label="潮间花屋 3D 场景" aria-describedby="camera-help"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <header class="scene-title">
+      <h1>潮间花屋</h1>
+      <span aria-hidden="true"></span>
+    </header>
+    <p id="camera-help">
+      <span class="pointer-help">拖动旋转 <span class="dot"></span> 滚轮缩放</span>
+      <span class="touch-help">滑动旋转 <span class="dot"></span> 双指缩放</span>
+      <span class="sr-only">键盘可用方向键旋转，加减键缩放。</span>
+    </p>
+    <div id="views" class="views" hidden>
+      <label for="camera-view">视角</label>
+      <select id="camera-view"><option value="home">全景</option><option value="facade">外墙近景</option><option value="roof">屋顶花园</option><option value="deck">下层甲板</option><option value="rear">屋后</option><option value="free" hidden>自由环绕</option></select>
+    </div>
+    <section id="controls" class="controls" aria-label="场景控制" hidden>
+      <div class="wave-control">
+        <div class="wave-label">
+          <label for="wave-height">波高</label>
+          <output id="height-value" for="wave-height">0.60 m</output>
+        </div>
+        <input id="wave-height" type="range" min="0" max="1.4" value="0.6" step="0.05">
+      </div>
+      <details class="conditions">
+        <summary>海况</summary>
+        <div class="conditions-panel">
+          <div class="wave-label"><label for="wind">风速</label><output for="wind" id="wind-value">6 m/s</output></div>
+          <input id="wind" type="range" min="0" max="16" value="6" step="1">
+          <div class="wave-label"><label for="tide">潮位</label><output for="tide" id="tide-value">0.00 m</output></div>
+          <input id="tide" type="range" min="-0.5" max="1" value="0" step="0.05">
+          <button id="surf-sound" type="button" aria-pressed="false">开启海浪声</button>
+        </div>
+      </details>
+      <button id="reset-camera" type="button">镜头复位</button>
+    </section>
+    <p id="status" class="status" role="status">正在载入花屋…</p>
+    <noscript><p class="status">启用 JavaScript 后即可查看 3D 场景。</p></noscript>
+  </main>
+  <!-- SCRIPT -->
+</body>
+</html>
