@@ -19,11 +19,27 @@ Align local up with this normal, keeping the cabin, hardware, planters and deck 
 
 Let long waves move the hull. Put fine wind ripples in the shading normal, with small rings that decay away from contact points. Fade unresolved frequencies with distance and pixel footprint. The [water fragment shader](../assets/tidal-nursery/ocean.frag.glsl) shows where the two scales meet. Change tide with wave height set to zero. A level raft should rise by exactly the tide change. Restore the swell and look at one end of the raft as a crest passes.
 
+## Optical depth, multi-scale ripples and moats
+
+Still water, harbors and castle moats look flat when shaded as a single opaque mirror. Layer four physical cues so the surface reads convincingly from both shoreline height and aerial views:
+
+1. **Trochoidal 3D waves and distance-faded capillary normals.** Subdivide the near water mesh densely (for example `160 × 160`) and combine 4 crossing wave trains with subtle trochoidal crest sharpening (`sin(p) - 0.14 * cos(2 * p)`) plus slight horizontal pinch, damped near vertical masonry walls. In the fragment shader, evaluate 6 directional wind-wave trains and domain-warped capillary noise attenuated smoothly with camera distance so distant water never aliases.
+2. **Analytical bathymetry and Beer-Lambert absorption.** Express distance to islands, outer banks and bridge piers with compact analytical signed distance fields (`islandSdf`, `piersSdf`, `outerBankSdf`). Drive water depth from `shoreDist`, blend an animated caustic-dappled submerged stone bed with deep water using exponential absorption `exp(-depth * vec3(1.65, 0.84, 0.74))`, and darken ambient occlusion right beneath overhanging walls and bridge decks.
+3. **Single-pass concentric ripples and shoreline lapping.** Add animated lapping wavelets radiating outward from walls and piers (`sin(shoreDist * 11.5 - uTime * 3.1) * exp(-shoreDist * 1.15)`) with a faint wet meniscus highlight. For raindrops or falling blossom petals touching the surface, compute the **analytical radial gradient** of expanding concentric rings in **one** 3 × 3 tiled cell pass and add it straight to the normal—never evaluate a multi-cell ripple loop inside a 4-sample finite-difference stencil, which multiplies fragment cost by 4×.
+4. **Fresnel balance and floating surface detail.** Use physical water reflectance (`F0 = 0.02`, Schlick exponent ~4.4) with a restrained nadir floor (`0.04`, not `0.12+`) so aerial views retain deep water color and visible ripples instead of washing out to flat sky color. Add subtle subsurface crest scatter when viewing toward the sun, dual-lobe specular glitter (sharp dancing sun sparkles + broad sheen), and domain-warped floating rafts of leaves or petals gathered along calm shoreline currents.
+
 ## Make dusk read from every side
 
-Choose a sun direction and use it for the sky disc, the directional light and the glitter on the water. Use the sky to provide environment light for metal. If you change the sky interactively, refresh the environment reflection when its lighting changes. Keep a little sky fill on the shaded wall so its paint remains visible.
+Choose one sun direction and share it across the sky disc, the directional key light, the water specular glitter path, and backlit foliage translucency. Place a low golden sunset sun (`elev ≈ 0.14–0.18 rad`) slightly off-center in the rear-three-quarter horizon so:
 
-Render the cabin from a camera mirrored across the current tide plane. Mirror its position, view direction and up vector. Hide the water during the reflection pass, restore the scene state, then render the main camera. Distort the reflection coordinates with the wave slopes and blend reflected light with the water color according to viewing angle. As the camera approaches the surface, the reflection should strengthen. Only include geometry intended to reflect above the waterline, clipping submerged geometry when it becomes visible in the reflection.
+- Backlit twilight cloud banks show molten gold-orange undersides against deep plum-violet cores.
+- Layered distant mountain or headland rings (`180` radial segments with a vertical valley-mist gradient shader) dissolve cleanly into the sunset haze with no hard terrain bowl edge.
+- Low raking light carves crisp relief across 3D roof tiles, masonry joints and weathered plaster, while a gentle warm bounce fill keeps the front facade, plaques and stone stairs readable.
+- Warm interior windows, hanging lanterns and stone fireboxes glow early in twilight and reflect as soft amber streaks in the water.
+
+Use the sky dome to generate a `PMREMGenerator` environment map so gold, bronze, copper patina and glazed tiles reflect the real sunset sky. Whenever time-of-day changes interactively, refresh the PMREM texture (throttled by delta) and mark `renderer.shadowMap.needsUpdate = true` when shadows are cached (`shadowMap.autoUpdate = false`).
+
+Render the subject from a camera mirrored across the current water plane. Mirror its position, view direction and up vector. Hide the water and sky during the reflection pass, restore scene visibility, then render the main camera. Distort reflection UVs proportionally to the wave normal slope. Only include geometry above the waterline, clipping submerged geometry whenever it peeks into the reflection.
 
 ## Inspect failures at the angle that reveals them
 
@@ -32,5 +48,9 @@ Render the cabin from a camera mirrored across the current tide plane. Mirror it
 | The cabin drifts above a crest | CPU and GPU time, phase, sample positions, and whether tide was applied twice |
 | A reflection slides when tide changes | Mirror plane height, mirrored camera basis and reflection projection matrix |
 | The far sea flickers while the hull looks stable | Short-wave geometry beyond mesh resolution and fine normals beyond pixel resolution |
-| A warm sky sits over cold highlights | Directional light, environment map and water shader may still use different skies |
+| Aerial water looks washed out or chalky | High nadir Fresnel floor or overly bright sky reflection overpowering Beer-Lambert water depth |
+| Frame rate drops sharply over water | Ripple impact rings evaluated inside finite-difference loops (switch to single-pass analytical gradient) or shadow maps rebuilding every frame on static geometry |
+| A warm sky sits over cold highlights | Directional light, environment map and water shader using different sun directions or stale PMREM |
 | Window light erases the frame or curtain | Reduce local light intensity or emissive strength and retest the close shot |
+| Foliage or decals vanish in mid-distance | glTF `BLEND` alpha left `mat.depthWrite = false`; explicitly set `transparent = false`, `depthWrite = true` and `alphaTest` |
+| Waterline camera looks into leaves | Verify sightline clearance at every preset camera coordinate before locking tree placements |
