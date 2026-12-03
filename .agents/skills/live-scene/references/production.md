@@ -1,8 +1,10 @@
-# Building and reviewing the example
+# Building, exporting and reviewing a live scene
 
-Run the commands from the skill directory, the folder containing `SKILL.md`. The example includes the scene source, GLSL, textures, a hardware GLB and an npm lockfile. The first build needs npm packages. Once built, the HTML carries its own runtime and artwork.
+In this repository, build each new scene in `scenes/<scene-name>/`. Keep the editable Blender source and optional generators in that scene directory, with a repeatable export to web assets and a separate browser build. Edit the owning source and regenerate downstream artifacts. After manual Blender edits, export the saved `.blend` directly so a generator run does not discard those edits.
 
-## Interactive build
+## Build the included example
+
+Run these example commands from the skill directory, the folder containing `SKILL.md`. The first build needs npm packages. Once built, the example HTML carries its own runtime and artwork.
 
 ```sh
 npm --prefix assets/tidal-nursery ci
@@ -11,7 +13,7 @@ npm --prefix assets/tidal-nursery run build
 
 Open `assets/tidal-nursery/dist/index.html` in a WebGL 2 browser. Test orbit, zoom and camera reset. Use the close view to inspect the facade. In a narrow viewport, verify that the controls leave enough room to drag the scene. Turn networking off and reopen the file from disk. Missing materials here usually indicate that an asset still points to a development server.
 
-Note for automated or sandboxed shells on Windows: launching a browser binary from an isolated terminal desktop session may open the window off-screen instead of on the interactive user desktop. Deliver the absolute `file:///` path to the built `dist/index.html` so the user can open it directly in their browser, and use headless Playwright for automated offline visual verification.
+For an offline delivery, link the built HTML by absolute path and use a WebGL 2 browser for automated verification. An isolated desktop session on Windows may launch a browser off-screen. Verify any claim about opening an interactive window separately.
 
 ## Editable Blender assets, QA and GLB export
 
@@ -23,35 +25,37 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/bui
 
 Choose a destination where `fittings.blend` and `fittings.glb` do not already exist. Reopen the saved blend and inspect the part you changed. To use a revised kit on the web, replace `assets/tidal-nursery/assets/fittings.glb` in your working copy and rebuild.
 
-For larger custom scenes with full Blender architecture and 3D botanical kits (see [Blender hero modeling, weathered PBR and 3D foliage](blender-assets-and-foliage.md)):
+For Blender-authored scenes, follow the [modeling](blender-assets-and-foliage.md) and [water](water-and-light.md) handoffs in this order:
 
-1. **Pack and save native `.blend` files** (`bpy.ops.file.pack_all()`) alongside generator scripts so every architectural element remains editable.
-2. **Run automated mesh QA before export** (when `blender-asset-qa` is installed):
+1. **Pack and reopen the native source.** Use `bpy.ops.file.pack_all()` for packable resources. Deliver separately any simulation cache that the `.blend` cannot pack and that is required to revisit the authored fluid. Reopen the saved scene and inspect the assets, attachment empties and water playback data before export.
+2. **Inspect mesh QA results and coverage.** If `blender-asset-qa` is installed, use a profile that fits the asset. For example:
    ```sh
    blender -b asset.blend --python-exit-code 1 -P <skills_dir>/blender-asset-qa/scripts/qa_check.py -- --profile render --eps 0.002
    blender -b asset.blend --python-exit-code 1 -P <skills_dir>/blender-asset-qa/scripts/review_shots.py -- --mode material --out review/sheet.png
    ```
-   Fix all floating parts, coplanar z-fighting, zero-area UVs and inverted normals, then visually inspect the 2 × 2 contact sheet before exporting.
-3. **Export WebP-embedded GLBs** (plain `gltf` preset so standard Three.js `GLTFLoader` parses offline with zero external WASM decoders):
+   Fix problems that affect the scene. Make a targeted pass on hero objects if scene-wide automated checks skip them. Check physical contact, finish quality and backside completeness from multiple angles.
+3. **Export and inspect the saved result.** Export GLB meshes and any required baked motion fields. For example, when the exporter and browser support the chosen settings:
    ```sh
    blender -b asset.blend --python-exit-code 1 -P <skills_dir>/blender-export-pipelines/scripts/export_asset.py -- --preset gltf --collection Export --out assets/hero.glb --set export_image_format=WEBP export_image_quality=85
    ```
-4. **Keep bundle weight disciplined.** Reuse WebP textures already embedded inside exported GLBs for matching terrain walls or props instead of bundling duplicate raw PNG files into the single-file HTML. Confirm every exported `.blend`, `.glb` and `dist/index.html` exists with expected non-zero size and triangle counts.
+4. **Build and load through the real entry point.** Verify scale, anchors, materials and first/last animation frames after loading the export. Bundle textures, shaders, geometry, fluid playback data and any decoders into a self-contained HTML when delivering offline. Reuse embedded textures and check that the packaged files are current and non-empty.
 
-## Multi-angle and macro visual QA (offline Playwright)
+## Multi-angle and macro visual QA
 
-Before delivering an interactive scene, verify the built `dist/index.html` offline (`offline=True` in Playwright with Chromium WebGL enabled) and assert **zero console errors and zero page errors**. Capture and visually inspect at least six diagnostic frames:
+Test the built artifact with the expected delivery conditions. For offline HTML, open the local file with networking disabled and check console errors, page errors and HTTP requests. Use a WebGL 2 browser such as Chromium driven by Playwright, and wait for the asset-ready signal before capturing. Compare revision stills at the same viewport, field of view, pose, exposure and scene time. Select views that expose the requested details:
 
 | Shot | Purpose | What exposes defects fastest |
 | --- | --- | --- |
-| Establishing home view | Overall silhouette, sky/mood harmony, UI legibility | Clipped spires/finials at frame top, foreground foliage blocking the subject, low title contrast against sunset/night sky |
-| Waterline / reflection view | Water waves, ripples, Beer-Lambert depth and mirror alignment | Camera accidentally parked inside a tree canopy, missing reflections, harsh shore seams |
-| Facade / hardware close-up | Structural joinery, brackets, roof tiles, decals, wear and rust | Floating window hoods or pendants, coplanar decal flicker, flat uniform roughness |
-| Aerial overview | 360° layout, terrain winding, surrounding foliage distribution | Back-face culled (invisible) terrain rings, washed-out water from high nadir Fresnel, sparse back half |
-| Reverse / rear view | Back facade completeness and horizon continuity | Unfinished rear walls, hard green terrain rims cutting across the sky |
-| Macro foliage / prop view | Close-up (2–4 m) on trees, blossoms, plaques and lanterns | Flat alpha-cutout sticker cards, intersecting inner "balloon" spheres, sharp pinwheel triangles, broken `depthWrite` |
+| Establishing home view | Foreground frame, near/middle/far silhouette, direction of the sun | Clipped spires, blocked street, flat lighting, distant hills as clear and contrasty as the near walls |
+| Oblique facade and low eave | Depth at window reveals, projecting bays, arch barrels, rafters and structural brackets | Painted-on recesses, no side returns, floating hoods, coplanar decals, grain masking fine trim |
+| Landmark approach and rear/aerial | Staggered masses, gate access, foundation contact and shadow coverage at close range | Exposed floating slab, paths ending below the gate, hidden rear walls, trees through masonry, close landmark outside the shadow bounds |
+| Low bank, overhead water and waterfall foot | Reflected motion, authored flow, shore contact, depth and the plume's transition into the pool | Detached foam, sliding boats or reflections, a visibly repeated loop, flat white falls or a harsh bank seam |
+| Close foliage and ground | Leaf volume, branch connection, contact shadows and dappled paving | Identical crown spheres, visible cards, missing cutout depth, paving above the ground |
+| Guided tour with intermediate stills | Parallax, evolving sightlines and held moments in the light | Plants crossing the camera, tightly synchronized ambient motion, abrupt cuts or turns, a final angle that hides the destination |
 
-Wait for `document.documentElement.dataset.ready === 'true'` before capturing. When testing interactive sliders (such as time-of-day), apply lighting changes immediately on `input` (in addition to animation damping) so both live dragging and deterministic capture reflect the target mood right away.
+For the included example, the ready signal is `document.documentElement.dataset.ready === 'true'`. Check the controls in the final build, including orbit, zoom, pan, reset, presets, narrow touch layout and enter/exit fullscreen where implemented. If there are lighting sliders, verify the scene updates during `input`. Time the home shot and any expensive near or water view after startup. Record hardware, viewport, device pixel ratio and test duration with any FPS claim. Include a still from the actual browser build when delivering a comparison.
+
+For a guided tour, key the look target independently of the camera position. Follow a plausible route and slow at transitions between enclosed and open spaces. After dressing, review the full route at playback speed and inspect the closest approach to walls, branches and railings between keys. Return active camera control cleanly when the tour finishes or the user stops it.
 
 ## Proof, preview and final
 

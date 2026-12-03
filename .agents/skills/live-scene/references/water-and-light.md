@@ -1,56 +1,38 @@
-# Water, buoyancy and reflected light
+# Blender water and Three.js lighting
 
-Use a low three-quarter view to judge the waterline and a higher view to see the spacing of wave crests. Keep the camera still for the first motion test. A moving camera can hide a drift between the hull and its reflection.
+## Author connected water bodies in Blender
 
-## Sample the same surface twice
+1. Block the complete path from channel to receiving pool with the terrain visible. Shape the wetted boundary at bends, piers, rocks and stepped banks. Match the water level at every handoff between meshes. For rivers, author channel direction and faster midstream flow with slower shallows and wakes around obstructions. Keep long waves low on a calm river and use smaller ripples to reveal its surface.
+2. Build a waterfall as a sequence of distinct connected forms. Shape acceleration over the lip, a main sheet, thinner edge streams, and breakup and foam where the fall meets the pool. Author spray origins along the foot of the fall. Let the pool's outward rings stretch and dissolve downstream. Check the rim from above and the stream-to-pool transition close to the bank. Position foam on the contacting surfaces and keep it sparse away from them.
+3. Author motion with Blender animation, Geometry Nodes, an appropriate simulation, or a procedural `bpy` bake. Export the lowest-cost representation that still preserves the result in motion. Use glTF animation for supported mesh channels, mesh plus baked flow/normal/height/foam sequences for continuous sheets and rivers, or an offline baked mesh sequence when silhouette changes require it. Geometry Nodes, material node graphs and simulation caches need an explicit bake or export representation for the browser.
+4. Give water assets named surface, bank, cascade and contact groups. Export the world bounds or UV transform for each baked field, its channel meanings, scale and height reference, vector space, duration and frame order. Read flow, normals, masks and height as linear data. Use enough height precision to avoid visible steps. For atlases, pad frames to prevent filtering across tile edges, blend between time samples, and check the loop seam. Convert Blender world directions to Three.js with the same axis mapping as the geometry. Document any V flip when sampling in the browser.
 
-The example stores direction, wavelength, weight and phase in [scene.js](../assets/tidal-nursery/scene.js). The CPU samples the wave height at the floats. The [vertex shader](../assets/tidal-nursery/ocean.vert.glsl) uses the corresponding parameters to displace the water mesh. Keep the phase offset, crest shaping, time units and amplitude convention in step when changing either implementation. The shader fades short waves in the far field. If a moving craft travels there, apply the same attenuation to its samples.
+## Play the authored water and shade it in the browser
 
-For a raft aligned with the example's world axes, take four waterline samples. Write `L`, `R`, `F` and `B` for the mean heights of the left, right, front and back pairs. These heights exclude tide. The front of this example lies on positive Z.
+- Drive all sampled channels from the same scene clock. Derive the surface displacement, boat heave/tilt and waterline from the same authored field. Sample four contact points in world space and align the hull to their mean height and slope. Time and phase must also agree in reflection and capture passes. If the field uses a static base level plus displacement, apply that base level once.
+- Separate broad motion from fine shading. A slow height field supplies larger movement. Authored normal and flow maps supply fine ripple detail. Fade subpixel frequencies with distance. Place Blender-authored impact loops at rocks, piers, drifting boats and the waterfall foot. Use contact position, size and age to place and fade them. Bound active sources and accumulate their normal and foam contributions in a single pass.
+- Use the authored bed or depth field to let shallow edges reveal rocks and darken into deeper water. Use linear-space absorption (for example `exp(-depth * absorption)`), Fresnel and normal-based distortion. Water reflects little sky when viewed straight down and more at grazing angles. Turn subtle wet edges, caustics and foam into localized cues that preserve this balance.
+- For a planar river reach, mirror the view across its modeled water level, clip the submerged geometry and exclude the water itself from its reflection pass. Sample the reflection through the displaced normal and retain some water body color. For falls and strongly nonplanar sections, use environment reflection with restrained highlights. Limit reflection resolution and update cost at the final viewport.
+- For deterministic capture, drive atlas frame selection, visible foam and boat transforms from absolute time. Hold the camera still and compare multiple times before checking them during the tour.
 
-```text
-rootY = tide + restingOffset + mean(hLF, hRF, hLB, hRB)
-slopeX = (R - L) / distanceBetweenLeftAndRight
-slopeZ = (F - B) / distanceBetweenFrontAndBack
-up = normalize([-slopeX, 1, -slopeZ])
-```
+The included cabin predates this handoff. Its [shared wave parameters and buoyancy sampler](../assets/tidal-nursery/scene.js), [vertex displacement](../assets/tidal-nursery/ocean.vert.glsl), and [optical shading](../assets/tidal-nursery/ocean.frag.glsl) are examples for maintaining that existing runtime ocean and for wiring a shared clock and reflection. For a Blender-authored scene, the exported field supplies the surface samples.
 
-Align local up with this normal, keeping the cabin, hardware, planters and deck on the same root. A boat that can steer also needs its heading. Transform its local sample points into world XZ before reading wave height, then project its forward direction onto the sampled water plane to recover its orientation.
+## Use light to distinguish spatial layers
 
-Let long waves move the hull. Put fine wind ripples in the shading normal, with small rings that decay away from contact points. Fade unresolved frequencies with distance and pixel footprint. The [water fragment shader](../assets/tidal-nursery/ocean.frag.glsl) shows where the two scales meet. Change tide with wave height set to zero. A level raft should rise by exactly the tide change. Restore the swell and look at one end of the raft as a crest passes.
+- Pick a sun direction that grazes trim and stone relief and leaves a readable inside edge at portals and roofs. Share it across the directional light, sky/cloud lighting, leaf transmission and water specular. Use sky or hemisphere fill and reflected ground color to keep shaded recesses readable. For a quiet afternoon street, preserve the distinction between the foliage shadow, lit stone and a soft window glow. Check that warm shop windows still show the frame and contents.
+- Make the foreground tree participate in the light. Open small canopy gaps, position the sun to make visible dappled shadows on a key wall or paving, and keep the contact shadows where posts, plants and walls meet the ground. With Three.js shader-driven wind, animate the depth pass with the same deformation. Offset light atmospheric haze across landform layers so the mountains and distant buildings lose contrast with distance, while near details keep it.
+- Frame the shadow camera tightly around the important part of the current view. For a scene that also lets the camera approach a distant landmark, shift and resize the bounds smoothly or select the appropriate local shadow region. Check the near landmark separately for missing tower or roof shadows. Update cached shadows when the light, bounds or relevant casters move. Throttle slow ambient movement if it preserves visible continuity.
+- If the sky changes over time, share the updated sky with environment reflections and refresh its PMREM when the lighting changes appreciably. In a fixed-light scene, keep the sky contribution stable. Inspect the browser's actual tone mapping and exposure at the home shot and inside shadow, and judge the far silhouette against the lit cloud banks before locking the grade.
 
-## Optical depth, multi-scale ripples and moats
+## Inspect faults at their clearest angles
 
-Still water, harbors and castle moats look flat when shaded as a single opaque mirror. Layer four physical cues so the surface reads convincingly from both shoreline height and aerial views:
-
-1. **Trochoidal 3D waves and distance-faded capillary normals.** Subdivide the near water mesh densely (for example `160 × 160`) and combine 4 crossing wave trains with subtle trochoidal crest sharpening (`sin(p) - 0.14 * cos(2 * p)`) plus slight horizontal pinch, damped near vertical masonry walls. In the fragment shader, evaluate 6 directional wind-wave trains and domain-warped capillary noise attenuated smoothly with camera distance so distant water never aliases.
-2. **Analytical bathymetry and Beer-Lambert absorption.** Express distance to islands, outer banks and bridge piers with compact analytical signed distance fields (`islandSdf`, `piersSdf`, `outerBankSdf`). Drive water depth from `shoreDist`, blend an animated caustic-dappled submerged stone bed with deep water using exponential absorption `exp(-depth * vec3(1.65, 0.84, 0.74))`, and darken ambient occlusion right beneath overhanging walls and bridge decks.
-3. **Single-pass concentric ripples and shoreline lapping.** Add animated lapping wavelets radiating outward from walls and piers (`sin(shoreDist * 11.5 - uTime * 3.1) * exp(-shoreDist * 1.15)`) with a faint wet meniscus highlight. For raindrops or falling blossom petals touching the surface, compute the **analytical radial gradient** of expanding concentric rings in **one** 3 × 3 tiled cell pass and add it straight to the normal—never evaluate a multi-cell ripple loop inside a 4-sample finite-difference stencil, which multiplies fragment cost by 4×.
-4. **Fresnel balance and floating surface detail.** Use physical water reflectance (`F0 = 0.02`, Schlick exponent ~4.4) with a restrained nadir floor (`0.04`, not `0.12+`) so aerial views retain deep water color and visible ripples instead of washing out to flat sky color. Add subtle subsurface crest scatter when viewing toward the sun, dual-lobe specular glitter (sharp dancing sun sparkles + broad sheen), and domain-warped floating rafts of leaves or petals gathered along calm shoreline currents.
-
-## Make dusk read from every side
-
-Choose one sun direction and share it across the sky disc, the directional key light, the water specular glitter path, and backlit foliage translucency. Place a low golden sunset sun (`elev ≈ 0.14–0.18 rad`) slightly off-center in the rear-three-quarter horizon so:
-
-- Backlit twilight cloud banks show molten gold-orange undersides against deep plum-violet cores.
-- Layered distant mountain or headland rings (`180` radial segments with a vertical valley-mist gradient shader) dissolve cleanly into the sunset haze with no hard terrain bowl edge.
-- Low raking light carves crisp relief across 3D roof tiles, masonry joints and weathered plaster, while a gentle warm bounce fill keeps the front facade, plaques and stone stairs readable.
-- Warm interior windows, hanging lanterns and stone fireboxes glow early in twilight and reflect as soft amber streaks in the water.
-
-Use the sky dome to generate a `PMREMGenerator` environment map so gold, bronze, copper patina and glazed tiles reflect the real sunset sky. Whenever time-of-day changes interactively, refresh the PMREM texture (throttled by delta) and mark `renderer.shadowMap.needsUpdate = true` when shadows are cached (`shadowMap.autoUpdate = false`).
-
-Render the subject from a camera mirrored across the current water plane. Mirror its position, view direction and up vector. Hide the water and sky during the reflection pass, restore scene visibility, then render the main camera. Distort reflection UVs proportionally to the wave normal slope. Only include geometry above the waterline, clipping submerged geometry whenever it peeks into the reflection.
-
-## Inspect failures at the angle that reveals them
-
-| What you see | What to inspect first |
+| Observation | Inspect first |
 | --- | --- |
-| The cabin drifts above a crest | CPU and GPU time, phase, sample positions, and whether tide was applied twice |
-| A reflection slides when tide changes | Mirror plane height, mirrored camera basis and reflection projection matrix |
-| The far sea flickers while the hull looks stable | Short-wave geometry beyond mesh resolution and fine normals beyond pixel resolution |
-| Aerial water looks washed out or chalky | High nadir Fresnel floor or overly bright sky reflection overpowering Beer-Lambert water depth |
-| Frame rate drops sharply over water | Ripple impact rings evaluated inside finite-difference loops (switch to single-pass analytical gradient) or shadow maps rebuilding every frame on static geometry |
-| A warm sky sits over cold highlights | Directional light, environment map and water shader using different sun directions or stale PMREM |
-| Window light erases the frame or curtain | Reduce local light intensity or emissive strength and retest the close shot |
-| Foliage or decals vanish in mid-distance | glTF `BLEND` alpha left `mat.depthWrite = false`; explicitly set `transparent = false`, `depthWrite = true` and `alphaTest` |
-| Waterline camera looks into leaves | Verify sightline clearance at every preset camera coordinate before locking tree placements |
+| The river appears to slide sideways or a ring jumps | Authored flow direction, axis conversion, UV transform, phase and atlas wrap |
+| The far water flickers while the boat is steady | Unresolved wave normals and atlas tiles bleeding at reduced mip levels |
+| The hull lifts off the water or the reflection slides | Shared height sample, base water level, time and mirrored camera transform |
+| Chalky aerial water or an opaque white fall | Nadir reflection strength, depth absorption, coverage and width of foam, or loss of thinner streams |
+| A white gap or straight band where the fall lands | Alignment of the stream mesh, plunge-pool level, foam footprint and export transforms |
+| Tree shadows stay frozen or disappear as the camera moves | Depth shader deformation, shadow update cadence and shadow camera bounds |
+| Close-up building looks flat under a warm sky | Sun angle and contact shade, then real opening depth and roof or wall returns |
+| Moving the view over water causes a frame-time spike | Reflection pass size, number of active contacts, and redundant shadow redraws |

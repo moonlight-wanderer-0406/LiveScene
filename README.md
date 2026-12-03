@@ -2,17 +2,22 @@
 
 English · [简体中文](README.zh-CN.md)
 
-LiveScene is an agent skill for building interactive, realistic 3D scenes with **Three.js** and **Blender 5.2+**. It covers both floating maritime dioramas (like the included **Tidal Nursery** example, where hull, swells, reflections and dusk light move together) and grounded architectural landscapes with weathered PBR materials, hand-painted decals, true 3D botanical foliage, rippled optical water and single-file offline HTML delivery.
+LiveScene is an agent skill for building and refining explorable 3D scenes, from waterfront dioramas to towns and architectural landmarks. **Blender** authors the buildings, foliage, terrain and water. **Three.js** assembles the browser scene and handles interaction, lighting and playback. A scene can be packaged as a single offline HTML file.
 
-![Three frames from Tidal Nursery showing the floating cabin, its weathered facade and the sunset reflected on the sea](docs/tidal-nursery.jpg)
+## Windvale
 
-## What the skill guides
+Windvale is a riverside town with a shaded bakery lane, a green bay window and a hilltop castle. Both images are screenshots from the final interactive scene.
 
-- **Blender 5.x hero modeling & QA.** Moves silhouette-critical architecture, curved roofs, rafters, brackets, stone masonry, copper downpipes, lanterns and signage out of crude primitives into headless `bpy` / `bmesh` generators saved as editable `.blend` files, mesh-checked before export, and bundled as WebP-embedded `.glb` assets.
-- **Weathered PBR surfaces & hand-painted artwork.** Enforces physical exposure cues—rain-drip grime, hairline plaster cracks, chipped lacquer revealing raw wood grain, fastener rust streaks, verdigris copper patina, binary metallic transitions, and proud-mounted calligraphic plaques and crests.
-- **True 3D foliage (no flat stickers or inner balloons).** Replaces giant alpha-cutout billboards and opaque foliage spheres with multi-generation spline branches carrying individually angled 3D cupped blossoms or leaf sprigs, notched single-element silhouette masks, hybrid petal/canopy normals, GPU wind sway, backlit sunset SSS, and proper glTF `depthWrite = true` handling.
-- **Realistic waves, ripples & dusk atmosphere.** Pairs multi-directional trochoidal waves, Beer-Lambert depth absorption, shallow caustics, shoreline lapping, single-pass analytical concentric impact ripples and live planar reflections with unified golden-sunset lighting, misty horizon mountains and dynamic PMREM environment refreshes.
-- **Offline multi-angle + macro QA gate.** Verifies every built offline HTML with zero console errors across establishing, waterline, facade, aerial, reverse and macro close-up frames.
+![Windvale's opening view with a shaded lane, sunlit riverside and hilltop castle](docs/windvale.png)
+
+![Close views of the green bay window and stone entry on the left, and the hilltop castle and gatehouse on the right](docs/windvale-details.jpg)
+
+## How scenes are built
+
+1. **Block out the route and sightlines.** Set the opening shot and the closest view. Use foreground branches or walls to frame the street, the terrain to define paths through it, and overlapping ridges and rooflines to reveal distance as the camera moves.
+2. **Build the finished assets in Blender.** Model deep openings, projecting windows, solid eaves, bridges, terrain and branched trees. Fit walls, steps and paths to the grade. Author river flow, ripples, waterfalls, foam and impact pools in Blender, then export the geometry and baked motion data the browser needs. Keep the editable `.blend` files.
+3. **Assemble and light in Three.js.** Load the assets, set up orbit controls and optional tours, and manage instances, levels of detail and shadow coverage. Sample the exported water motion for boats and contact ripples. Compute reflections, underwater light absorption and highlights for the current view.
+4. **Review geometry and motion in the delivered build.** Compare the opening shot, an oblique close-up under an eave, an approach to the landmark and a low waterline view as applicable. Check how structures meet the ground and how the light changes along the full tour. For offline delivery, test the actual HTML with networking disabled.
 
 ## Use the skill
 
@@ -25,11 +30,15 @@ Open the cloned folder in your coding agent and invoke `$live-scene` or `/live-s
 
 > Use $live-scene to build the Tidal Nursery example. Show me where to open the offline HTML, then tell me how to inspect the lamp cage and painted siding up close.
 
-> Use $live-scene to build a traditional Japanese Tenshukaku castle keep encircled by cherry blossom trees and a rippled moat at dusk, using Blender 5.2+ for hero architecture, weathered PBR textures and 3D sakura petals.
+> Use $live-scene to build an explorable riverside town. In Blender, model a stone bridge with deep arch barrels, hillside houses, layered tree canopies and a waterfall that feeds the river. In Three.js, light the street in late afternoon and create a slow tour from the shaded lane to the open riverbank. Deliver an offline HTML file and an editable Blender scene.
 
-To use the skill in another project, copy the entire `.agents/skills/live-scene/` folder into that project's `.agents/skills/` directory. To make it available across projects, copy the same folder into `~/.agents/skills/`. Keep the scripts, references and assets alongside [SKILL.md](.agents/skills/live-scene/SKILL.md). Installing the optional `blender-*` skill suite (`blender-core`, `blender-hardsurface-modeling`, `blender-pbr-materials`, `blender-texturing`, `blender-asset-qa`, `blender-export-pipelines`) lets the workflow automatically run Blender QA checks and preset GLB exports.
+To use the skill in another project, copy the entire `.agents/skills/live-scene/` folder into that project's `.agents/skills/` directory. To make it available across projects, copy the same folder into `~/.agents/skills/`. Keep the scripts, references and assets alongside the entry point. [SKILL.md](.agents/skills/live-scene/SKILL.md)
 
 ## Build the included cabin example
+
+**Tidal Nursery** demonstrates orbit controls, single-file bundling, a shared wave and buoyancy clock, and video capture. This example generates its ocean waves at runtime. For new scenes, follow the Blender water authoring and export workflow. [Water and lighting guide](.agents/skills/live-scene/references/water-and-light.md)
+
+![Three frames from Tidal Nursery showing the floating cabin, its weathered facade and the sunset reflected on the sea](docs/tidal-nursery.jpg)
 
 From the repository root, run the following commands with Node.js 18 or later and npm. The first install needs access to the npm registry.
 
@@ -49,7 +58,7 @@ Run the commands in this section from `.agents/skills/live-scene`.
 
 | Output | Tools | Result |
 | --- | --- | --- |
-| Proof stills | Python, Playwright and Chromium | Offline PNG verification stills (2, 7 and 12 s in film mode, or 6-angle QA suite) |
+| Proof stills | Python, Playwright and Chromium | Offline PNGs at 2, 7 and 12 seconds of the included film sequence |
 | MP4 | The capture tools above, plus FFmpeg and ffprobe on PATH | A 15-second preview at 960 × 540, 15 fps, or a final at 1920 × 1080, 30 fps |
 | Editable hardware | Blender on PATH, tested with 5.2.2 LTS | `fittings.blend` and `fittings.glb` with lamp cages, hinges, a gutter and a downpipe |
 
@@ -70,11 +79,11 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/bui
 
 ## Guide to the skill and references
 
-- Core workflow and review gate: [SKILL.md](.agents/skills/live-scene/SKILL.md)
-- Blender 5.x hero modeling, weathered PBR/decals, 3D foliage & glTF performance: [Blender hero modeling, weathered PBR and 3D foliage](.agents/skills/live-scene/references/blender-assets-and-foliage.md)
-- Buoyancy, optical depth, waves, analytical ripples and dusk lighting: [Water, buoyancy and reflected light](.agents/skills/live-scene/references/water-and-light.md)
-- Build commands, Blender QA, multi-angle/macro proof protocol and video capture: [Building and reviewing the example](.agents/skills/live-scene/references/production.md)
-- Included worked example source: [house.js](.agents/skills/live-scene/assets/tidal-nursery/house.js) and [scene.js](.agents/skills/live-scene/assets/tidal-nursery/scene.js)
+- Core workflow, tool responsibilities and the views to check. [SKILL.md](.agents/skills/live-scene/SKILL.md)
+- Openings, roof and ground connections, weathered materials, tree structure and GLB export. [Blender architecture, terrain and foliage](.agents/skills/live-scene/references/blender-assets-and-foliage.md)
+- Blender fluid authoring and playback data, shared water sampling, reflections and Three.js lighting. [Blender water and Three.js lighting](.agents/skills/live-scene/references/water-and-light.md)
+- Build commands, Blender QA, matched-view comparisons, tour review and video capture. [Production guide](.agents/skills/live-scene/references/production.md)
+- Included cabin and runtime source. [house.js](.agents/skills/live-scene/assets/tidal-nursery/house.js) · [scene.js](.agents/skills/live-scene/assets/tidal-nursery/scene.js)
 
 ## License
 
